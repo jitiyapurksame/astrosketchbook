@@ -136,6 +136,7 @@
 </div>
 
 
+<script src="astro-storage.js"></script>
 <script>
 /* ============================================================
    MODULE DATA
@@ -318,18 +319,13 @@ renderModules();
    SKETCHBOOK GALLERY
    ============================================================ */
 const GALLERY_KEY = 'astro_sketchbook_gallery';
-function getGallery(){
-  try { return JSON.parse(localStorage.getItem(GALLERY_KEY) || '[]'); } catch(e){ return []; }
-}
-function setGallery(arr){
-  try { localStorage.setItem(GALLERY_KEY, JSON.stringify(arr)); } catch(e){ console.error('Gallery save failed', e); }
-}
+/* drawings live in AstroStore (see astro-storage.js) */
 function formatDate(ts){
   const d = new Date(ts);
   return d.toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
 }
-function updateSketchbookPill(){
-  const n = getGallery().length;
+async function updateSketchbookPill(){
+  const n = (await AstroStore.getDrawings()).length;
   document.getElementById('sketchbookPill').textContent = '🎨 ' + n + (n === 1 ? ' drawing' : ' drawings');
 }
 function downloadDataURL(dataURL, filename){
@@ -338,9 +334,9 @@ function downloadDataURL(dataURL, filename){
   link.href = dataURL;
   link.click();
 }
-function renderGallery(){
+async function renderGallery(){
   const body = document.getElementById('galleryBody');
-  const gallery = getGallery().slice().sort((a,b)=> b.timestamp - a.timestamp);
+  const gallery = (await AstroStore.getDrawings()).sort((a,b)=> b.timestamp - a.timestamp);
   if(gallery.length === 0){
     body.innerHTML = `<div class="gallery-empty">No drawings saved yet.<br>Finish a Draw mission in any concept to add it here!</div>`;
     return;
@@ -372,10 +368,9 @@ function renderGallery(){
     };
   });
   body.querySelectorAll('button[data-action="delete"]').forEach(btn=>{
-    btn.onclick = ()=>{
+    btn.onclick = async ()=>{
       const g = gallery[parseInt(btn.dataset.idx)];
-      const full = getGallery().filter(x => !(x.conceptId === g.conceptId && x.timestamp === g.timestamp));
-      setGallery(full);
+      await AstroStore.deleteDrawing(g.conceptId);
       renderGallery();
       updateSketchbookPill();
     };

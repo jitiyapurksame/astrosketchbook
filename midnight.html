@@ -136,6 +136,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
+<script src="astro-storage.js"></script>
 <script>
 /* ============================================================
    CONCEPT CONFIG
@@ -229,23 +230,14 @@ document.getElementById('conceptSub').textContent = CONCEPT.subtitle;
 document.getElementById('badgeText').textContent = CONCEPT.badgeText;
 
 const SAVE_KEY = 'astro_' + CONCEPT.id + '_v1';
-let save = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+let save = AstroStore.getJSON(SAVE_KEY, {});
 save.done = save.done || {};
 save.xp = save.xp || 0;
-function persist(){ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
+function persist(){ AstroStore.setJSON(SAVE_KEY, save); }
 
 /* ---------- shared sketchbook gallery (used by the Draw mission across all concepts) ---------- */
-const GALLERY_KEY = 'astro_sketchbook_gallery';
-function getGallery(){
-  try { return JSON.parse(localStorage.getItem(GALLERY_KEY) || '[]'); } catch(e){ return []; }
-}
 function saveDrawingToGallery(dataURL){
-  try{
-    const gallery = getGallery().filter(g => g.conceptId !== CONCEPT.id);
-    gallery.push({ conceptId: CONCEPT.id, title: CONCEPT.title, icon: CONCEPT.icon, dataURL: dataURL, timestamp: Date.now() });
-    localStorage.setItem(GALLERY_KEY, JSON.stringify(gallery));
-    return true;
-  } catch(e){ console.error('Gallery save failed', e); return false; }
+  return AstroStore.saveDrawing({ conceptId: CONCEPT.id || 'earthrotation', title: CONCEPT.title, icon: CONCEPT.icon, dataURL: dataURL, timestamp: Date.now() });
 }
 function downloadCanvasAsImage(canvas, filename){
   const link = document.createElement('a');
@@ -387,7 +379,7 @@ function renderObserve(){
       const point = pts.find(p=>p.key===key);
       showPopup(point.name, point.fact, ()=>{
         observeFound.add(key);
-        sessionStorage.setItem('obsFound_'+CONCEPT.id, JSON.stringify([...observeFound]));
+        try { sessionStorage.setItem('obsFound_'+CONCEPT.id, JSON.stringify([...observeFound])); } catch(e){}
         renderObserve();
         if(observeFound.size >= pts.length){ markDone('observe', 10); }
       });
@@ -492,9 +484,10 @@ function renderDraw(){
   };
   document.getElementById('finishDrawBtn').onclick = ()=>{
     const dataURL = canvas.toDataURL('image/png');
-    const saved = saveDrawingToGallery(dataURL);
     markDone('draw', 10);
-    if(saved){ setTimeout(()=> showToast('Saved to your Sketchbook! 🎨'), 1500); }
+    saveDrawingToGallery(dataURL).then(ok=>{
+      setTimeout(()=> showToast(ok ? 'Saved to your Sketchbook! 🎨' : 'Drawing not saved. Tap 📥 Download!'), 1500);
+    });
   };
 }
 
